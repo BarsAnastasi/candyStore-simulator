@@ -1,5 +1,9 @@
-public sealed class Drink : BaseDish
+using System;
+
+public sealed class Drink : BaseDish, IDeliverable
 {
+    private bool _isPacked;
+
     public int VolumeMl { get; }
     public bool IsHot { get; }
 
@@ -10,6 +14,8 @@ public sealed class Drink : BaseDish
         IsHot = isHot;
     }
 
+    public new string GetCategory() => "Напиток (Drink)";
+
     public override string ServeWay =>
         IsHot ? "в керамической кружке" : "в высоком стакане с трубочкой";
 
@@ -17,5 +23,13 @@ public sealed class Drink : BaseDish
     {
         string temp = IsHot ? "Горячий" : "Холодный";
         return $"{temp} напиток ({VolumeMl} мл, {ServeWay}) -> {FormatHeader()}";
+    }
+
+    public bool IsReadyForDelivery => !_isPacked;
+
+    public void PackForTakeaway(string customerName)
+    {
+        _isPacked = true;
+        Console.WriteLine($"[Упаковка] Напиток \"{Name}\" налит в стакан с крышкой для клиента: {customerName}.");
     }
 }

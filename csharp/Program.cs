@@ -1,54 +1,89 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using static System.Console;
 
 class Program
 {
+    // Работа через интерфейс IDeliverable без знания конкретных классов
+    static void ProcessTakeawayItem(IDeliverable item, string customer)
+    {
+        if (item.IsReadyForDelivery)
+            item.PackForTakeaway(customer);
+    }
+
+    // Проверка типа во время выполнения (is / as)
+    static void TryServeTakeaway(BaseDish dish, string customer)
+    {
+        if (dish is IDeliverable deliverable)
+        {
+            ProcessTakeawayItem(deliverable, customer);
+        }
+        else
+        {
+            throw new NotDeliverableException(dish.Name);
+        }
+    }
+
     public static void Main()
     {
-        using var report = new ShiftReport();
-        var board = new OrderBoard();
+        WriteLine("=== 1. Интерфейс IDeliverable и множественное наследование ===");
+        var latte = new Drink("Карамельный латте", new Recipe("Латте", 1, 1), 300, true);
+        var box = new GiftBox("Ассорти макаронс", 12);
+        ProcessTakeawayItem(latte, "Анна");
+        ProcessTakeawayItem(box, "Анна");
 
-        WriteLine("=== 1. Полиморфная коллекция и передача this ===");
-        var rCake = new Recipe("Медовик", 2, 1);
-        rCake.AddIngredient("Мёд", 2, "жидкий");
-        rCake.AddStep(rCake.GetIngredient(0), ProcessType.Bake, 600);
+        WriteLine("\n=== 2. Раннее (new) и позднее (override) связывание ===");
+        BaseDish dishRef = new Dessert("Торт Наполеон", new Recipe("Наполеон", 1, 1), 180, true);
+        WriteLine($"Раннее связывание (new GetCategory):   {dishRef.GetCategory()}");
+        WriteLine($"Позднее связывание (override Describe): {dishRef.Describe()}");
 
-        var rCoffee = new Recipe("Латте", 1, 1);
-        rCoffee.AddIngredient("Кофе", 1, "молотый");
-        rCoffee.AddStep(rCoffee.GetIngredient(0), ProcessType.Cook, 30);
-
-        var dishes = new List<BaseDish>
+        WriteLine("\n=== 3. Сортировка по IComparable<BaseDish> ===");
+        var menu = new List<BaseDish>
         {
-            new Dessert("Торт Медовик", rCake, 160, true),
-            new Drink("Латте", rCoffee, 300, true)
+            new Dessert("Эклер ванильный", new Recipe("Эклер", 1, 1), 90, true),
+            new Drink("Американо", new Recipe("Американо", 1, 1), 200, true),
+            new Dessert("Брауни шоколадный", new Recipe("Брауни", 1, 1), 130, true)
         };
+        menu.Sort();
+        foreach (var item in menu)
+            WriteLine(" - " + item.Name);
 
-        foreach (var dish in dishes)
+        WriteLine("\n=== 4. Проверка типа (is / as), исключения и блок finally ===");
+        var tart = new Dessert("Клубничная тарталетка", new Recipe("Тарталетка", 1, 1), 120, false);
+        var maybeDeliverable = tart as IDeliverable;
+        WriteLine($"Проверка через 'as': maybeDeliverable == null -> {maybeDeliverable == null}");
+
+        try
         {
-            dish.SendToBoard(board);
-            report.WriteLine(dish.Describe());
+            TryServeTakeaway(tart, "Иван");
         }
-        WriteLine($"Всего создано блюд: {BaseDish.GetDishCount()}\n");
+        catch (NotDeliverableException e)
+        {
+            WriteLine($"[Перехвачено] {e.Message}");
+        }
+        finally
+        {
+            WriteLine("[finally] Запись о попытке выдачи зафиксирована в журнале смены.");
+        }
 
-        WriteLine("=== 2. Поверхностная (MemberwiseClone) и глубокая копия ===");
-        var rCheesecake = new Recipe("Чизкейк классический", 2, 1);
-        rCheesecake.AddIngredient("Творожный сыр", 1, "не обработан");
-        rCheesecake.AddStep(rCheesecake.GetIngredient(0), ProcessType.Bake, 900);
+        WriteLine("\n=== 5. Конфигурирование объекта поведения и нарушение дедлайна ===");
+        var order = new CustomerOrder("Елена", 500.0, new RegularPricing());
+        WriteLine($"Политика 1: {order.PricingStrategy.StrategyName} -> {order.Checkout(true)} руб.");
 
-        var original = new Dessert("Чизкейк", rCheesecake, 180, true);
-        var shallow = original.ShallowCopy();
-        var deep = original.DeepCopy();
+        order.PricingStrategy = new HappyHourPricing();
+        WriteLine($"Политика 2: {order.PricingStrategy.StrategyName} -> {order.Checkout(true)} руб.");
 
-        original.ChangeRecipeName("Чизкейк (ОБНОВЛЁННЫЙ)");
-
-        WriteLine("Оригинал:       " + original.Describe());
-        WriteLine("Поверхностная:  " + shallow.Describe());
-        WriteLine("Глубокая копия: " + deep.Describe());
-
-        WriteLine("\n=== 3. Сравнение по содержимому (Equals) ===");
-        var drinkA = new Drink("Какао", new Recipe("Какао", 1, 1), 250, true);
-        var drinkB = new Drink("Какао", new Recipe("Какао с маршмеллоу", 2, 1), 300, true);
-        WriteLine($"drinkA == drinkB (по ссылке): {drinkA == drinkB}");
-        WriteLine($"drinkA.Equals(drinkB) (по названию): {drinkA.Equals(drinkB)}");
+        try
+        {
+            order.Checkout(false);
+        }
+        catch (OrderDeadlineException e)
+        {
+            WriteLine($"[Перехвачено] {e.Message}");
+        }
+        finally
+        {
+            WriteLine("[finally] Операция расчёта по заказу закрыта.");
+        }
     }
 }

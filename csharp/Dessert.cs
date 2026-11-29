@@ -17,6 +17,8 @@ public class Dessert : BaseDish
         NeedsBaking = other.NeedsBaking;
     }
 
+    public new string GetCategory() => "Кондитерский десерт (Dessert)";
+
     public override string ServeWay =>
         NeedsBaking ? "на десертной тарелке с вилкой" : "в креманке с ложечкой";
 
