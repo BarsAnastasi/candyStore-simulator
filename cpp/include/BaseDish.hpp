@@ -1,7 +1,3 @@
-//
-// ФАЙЛ BaseDish.hpp
-//
-
 #pragma once
 
 #include <iostream>
@@ -12,7 +8,6 @@
 
 class BaseDish;
 
-// Вспомогательный класс для демонстрации передачи *this другому объекту
 class OrderBoard
 {
 public:
@@ -39,19 +34,22 @@ protected:
 public:
 	BaseDish();
 	BaseDish(std::string_view name, std::shared_ptr<Recipe> recipe);
-	virtual ~BaseDish();
+	virtual ~BaseDish() noexcept;
 
 	static int GetDishCount() { return s_dishCount; }
 
+	// НЕВИРТУАЛЬНЫЙ метод для демонстрации раннего связывания
+	std::string GetCategory() const { return "Блюдо кондитерской (BaseDish)"; }
+
+	// Чисто виртуальные методы
 	virtual std::string GetServeWay() const = 0;
 	virtual std::unique_ptr<BaseDish> Clone() const = 0;
 
+	// ВИРТУАЛЬНЫЙ метод для демонстрации позднего связывания
 	virtual std::string Describe() const;
 	void PrintInfo() const;
 
 	std::string_view GetName() const { return m_name; }
 	void ChangeRecipeName(std::string_view newName);
-
-	// Передача *this другому объекту
 	void SendToBoard(const OrderBoard& board) const;
 };
