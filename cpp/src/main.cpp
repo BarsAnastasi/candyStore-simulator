@@ -4,103 +4,115 @@
 #include <iostream>
 #include <memory>
 #include <vector>
-#include <string>
 
-#include "Ingredient.hpp"
-#include "EnumProcessType.hpp"
-#include "Step.hpp"
-#include "Recipe.hpp"
+#include "BakeryExceptions.hpp"
+#include "IDeliverable.hpp"
 #include "BaseDish.hpp"
 #include "Dessert.hpp"
 #include "Drink.hpp"
+#include "GiftBox.hpp"
+#include "OrderPricing.hpp"
 
-// Обработка строк: find и substr
-std::string ExtractDishTitle(std::string_view description)
+// Пункт 2: Функция работает через интерфейс IDeliverable, не зная конкретных классов
+void ProcessTakeawayItem(IDeliverable& item, std::string_view customer)
 {
-	std::string text(description);
-	std::size_t firstQuote = text.find('\"');
-	if (firstQuote != std::string::npos)
+	if (item.IsReadyForDelivery())
 	{
-		std::size_t secondQuote = text.find('\"', firstQuote + 1);
-		if (secondQuote != std::string::npos)
-		{
-			return text.substr(firstQuote + 1, secondQuote - firstQuote - 1);
-		}
+		item.PackForTakeaway(customer);
 	}
-	return "Не найдено";
+}
+
+// Пункт 5: Проверка типа во время выполнения (dynamic_cast)
+void TryServeTakeaway(BaseDish& dish, std::string_view customer)
+{
+	if (auto* deliverable = dynamic_cast<IDeliverable*>(&dish))
+	{
+		ProcessTakeawayItem(*deliverable, customer);
+	}
+	else
+	{
+		throw NotDeliverableException(dish.GetName());
+	}
 }
 
 int main()
 {
-	std::cout << "=== 1. Конструкторы, деструкторы и передача *this ===\n";
+	std::cout << "=== 1-3. Интерфейс IDeliverable и множественное наследование ===\n";
 	{
-		auto cakeRecipe = std::make_shared<Recipe>("Медовик", 2, 1);
-		cakeRecipe->AddIngredient("Мёд", 2, "жидкий");
-		cakeRecipe->AddStep(cakeRecipe->GetIngredient(0), ProcessType::eBake, 600);
+		auto latteRecipe = std::make_shared<Recipe>("Латте", 1, 1);
+		Drink latte("Карамельный латте", latteRecipe, 300, true);
+		GiftBox macaronBox("Ассорти макаронс", 12);
 
-		Dessert honeyCake("Торт Медовик", cakeRecipe, 160, true);
-		OrderBoard board;
-		honeyCake.SendToBoard(board);
+		// Передаём объекты совершенно разных классов в одну функцию через интерфейс
+		ProcessTakeawayItem(latte, "Анна");
+		ProcessTakeawayItem(macaronBox, "Анна");
 	}
 
-	std::cout << "\n=== 2. Поверхностная и глубокая копия ===\n";
+	std::cout << "\n=== 4. Раннее и позднее связывание ===\n";
 	{
-		auto milkShakeRecipe = std::make_shared<Recipe>("Молочный коктейль базовый", 2, 1);
-		milkShakeRecipe->AddIngredient("Молоко", 1, "холодное");
-		milkShakeRecipe->AddStep(milkShakeRecipe->GetIngredient(0), ProcessType::eBeat, 30);
+		auto cakeRecipe = std::make_shared<Recipe>("Наполеон", 1, 1);
+		std::unique_ptr<BaseDish> dishPtr = std::make_unique<Dessert>("Торт Наполеон", cakeRecipe, 180, true);
 
-		// Поверхностное разделение: оба напитка ссылаются на один std::shared_ptr<Recipe>
-		std::unique_ptr<BaseDish> shake1 = std::make_unique<Drink>("Клубничный коктейль", milkShakeRecipe, 350, false);
-		std::unique_ptr<BaseDish> shake2 = std::make_unique<Drink>("Ванильный коктейль", milkShakeRecipe, 350, false);
+		// РАННЕЕ связывание: метод невиртуальный -> вызывается BaseDish::GetCategory() по типу указателя
+		std::cout << "Раннее связывание (GetCategory):  " << dishPtr->GetCategory() << "\n";
 
-		// Глубокая копия через Clone()
-		std::unique_ptr<BaseDish> deepCopyShake = shake1->Clone();
-
-		// Изменяем рецепт через shake1
-		shake1->ChangeRecipeName("Молочный коктейль (НОВЫЙ РЕЦЕПТ)");
-
-		std::cout << "Оригинал:       ";
-		shake1->PrintInfo();
-		std::cout << "Общий рецепт:   ";
-		shake2->PrintInfo();
-		std::cout << "Глубокая копия: ";
-		deepCopyShake->PrintInfo();
+		// ПОЗДНЕЕ связывание: метод виртуальный -> вызывается Dessert::Describe() по типу объекта
+		std::cout << "Позднее связывание (Describe):    " << dishPtr->Describe() << "\n";
 	}
 
-	std::cout << "\n=== 3. Работа со строками (конкатенация, find, substr, сравнение) ===\n";
+	std::cout << "\n=== 5 & 7. dynamic_cast и перехват исключений (try / catch) ===\n";
 	{
-		auto teaRecipe = std::make_shared<Recipe>("Облепиховый чай", 1, 1);
-		Drink tea("Чай с облепихой", teaRecipe, 400, true);
+		auto teaRecipe = std::make_shared<Recipe>("Матча", 1, 1);
+		auto tartRecipe = std::make_shared<Recipe>("Тарталетка", 1, 1);
 
-		std::string desc = tea.Describe();
-		std::string title = ExtractDishTitle(desc);
-		std::string fullMessage = "Заказ: " + desc + " [ОПЛАЧЕНО]";
+		std::vector<std::unique_ptr<BaseDish>> orderItems;
+		orderItems.push_back(std::make_unique<Drink>("Матча-латте", teaRecipe, 250, true));
+		orderItems.push_back(std::make_unique<Dessert>("Клубничная тарталетка", tartRecipe, 120, false));
 
-		std::cout << fullMessage << "\n";
-		if (title == "Чай с облепихой")
+		for (const auto& item : orderItems)
 		{
-			std::cout << "Название извлечено верно: " << title << "\n";
+			try
+			{
+				TryServeTakeaway(*item, "Иван");
+			}
+			catch (const NotDeliverableException& e) // частное исключение первым, по const&
+			{
+				std::cout << "[Предупреждение] " << e.what() << " Подаём за столик.\n";
+			}
+			catch (const std::exception& e) // общее исключение последним
+			{
+				std::cout << "[Ошибка] " << e.what() << "\n";
+			}
 		}
 	}
 
-	std::cout << "\n=== 4. Массив std::unique_ptr<BaseDish> и статический счётчик ===\n";
+	std::cout << "\n=== 6 & 7. Конфигурирование объекта поведения и нарушение дедлайна ===\n";
 	{
-		std::vector<std::unique_ptr<BaseDish>> menu;
+		// Статическое конфигурирование при создании
+		CustomerOrder order("Елена", 500.0, std::make_unique<RegularPricing>());
+		std::cout << "Политика 1: " << order.GetCurrentPolicyName()
+			<< " -> Итого: " << order.Checkout(true) << " руб.\n";
 
-		auto r1 = std::make_shared<Recipe>("Панна-котта", 1, 1);
-		auto r2 = std::make_shared<Recipe>("Капучино", 1, 1);
+		// Динамическое конфигурирование во время работы
+		order.SetPricingStrategy(std::make_unique<HappyHourPricing>());
+		std::cout << "Политика 2: " << order.GetCurrentPolicyName()
+			<< " -> Итого: " << order.Checkout(true) << " руб.\n";
 
-		menu.push_back(std::make_unique<Dessert>("Панна-котта ягодная", r1, 150, false));
-		menu.push_back(std::make_unique<Drink>("Капучино", r2, 250, true));
-
-		std::cout << "Активных блюд в системе: " << BaseDish::GetDishCount() << "\n";
-
-		for (const auto& item : menu)
+		// Нарушение правила предметной области (просроченный дедлайн)
+		try
 		{
-			item->PrintInfo();
+			std::cout << "Пытаемся выдать заказ после дедлайна...\n";
+			order.Checkout(false);
+		}
+		catch (const OrderDeadlineException& e)
+		{
+			std::cout << "[Перехвачено исключение] " << e.what() << "\n";
+		}
+		catch (const std::logic_error& e)
+		{
+			std::cout << "[Логическая ошибка] " << e.what() << "\n";
 		}
 	}
 
-	std::cout << "\nБлюд после очистки памяти: " << BaseDish::GetDishCount() << "\n";
 	return 0;
 }
