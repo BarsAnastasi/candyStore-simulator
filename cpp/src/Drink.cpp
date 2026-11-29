@@ -18,7 +18,7 @@ Drink::Drink(std::string_view name, std::shared_ptr<Recipe> recipe, int volumeMl
 	std::cout << "Создан объект Drink (" << m_volumeMl << " мл).\n";
 }
 
-Drink::~Drink()
+Drink::~Drink() noexcept
 {
 	std::cout << "Удален объект Drink.\n";
 }
@@ -37,4 +37,16 @@ std::string Drink::Describe() const
 std::unique_ptr<BaseDish> Drink::Clone() const
 {
 	return std::make_unique<Drink>(*this);
+}
+
+void Drink::PackForTakeaway(std::string_view customerName)
+{
+	m_isPacked = true;
+	std::cout << "[Упаковка] Напиток \"" << GetName()
+		<< "\" налит в стакан с крышкой для клиента: " << customerName << ".\n";
+}
+
+bool Drink::IsReadyForDelivery() const
+{
+	return !m_isPacked;
 }
