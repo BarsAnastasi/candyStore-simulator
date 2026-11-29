@@ -1,6 +1,6 @@
 using System;
 
-public abstract class BaseDish
+public abstract class BaseDish : IComparable<BaseDish>
 {
     private static int _dishCount;
 
@@ -15,6 +15,8 @@ public abstract class BaseDish
     }
 
     public static int GetDishCount() => _dishCount;
+
+    public string GetCategory() => "Блюдо кондитерской (BaseDish)";
 
     public abstract string ServeWay { get; }
 
@@ -33,6 +35,12 @@ public abstract class BaseDish
     }
 
     public void SendToBoard(OrderBoard board) => board.AnnounceDish(this);
+
+    public int CompareTo(BaseDish? other)
+    {
+        if (other is null) return 1;
+        return string.Compare(Name, other.Name, StringComparison.CurrentCulture);
+    }
 
     public override bool Equals(object? obj) =>
         obj is BaseDish other && Name == other.Name;
