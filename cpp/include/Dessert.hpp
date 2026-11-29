@@ -1,7 +1,3 @@
-//
-// ФАЙЛ Dessert.hpp
-//
-
 #pragma once
 
 #include "BaseDish.hpp"
@@ -20,7 +16,10 @@ public:
 	Dessert& operator=(const Dessert& other) = default;
 	Dessert(Dessert&& other) noexcept = default;
 	Dessert& operator=(Dessert&& other) noexcept = default;
-	~Dessert() override;
+	~Dessert() noexcept override;
+
+	// Скрывает невиртуальный метод базового класса (раннее связывание)
+	std::string GetCategory() const { return "Кондитерский десерт (Dessert)"; }
 
 	std::string GetServeWay() const override;
 	std::string Describe() const override;
